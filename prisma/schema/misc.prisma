@@ -1,0 +1,74 @@
+// ─── Saved / Favorites ────────────────────────────────────────────
+model SavedListing {
+  id        String   @id @default(uuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+  listing   Listing  @relation(fields: [listingId], references: [id])
+
+  @@unique([userId, listingId])
+  @@map("saved_listings")
+}
+
+// ─── Chat / Messaging ─────────────────────────────────────────────
+model Conversation {
+  id         String    @id @default(uuid())
+  listingId  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  listing    Listing   @relation(fields: [listingId], references: [id])
+  users      User[]    @relation("ConversationUsers")
+  messages   Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  senderId       String
+  text           String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id])
+
+  @@index([conversationId])
+  @@map("messages")
+}
+
+// ─── Reports ──────────────────────────────────────────────────────
+enum ReportReason {
+  FRAUD
+  INCORRECT_INFO
+  DUPLICATE
+  ALREADY_RENTED
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+model Report {
+  id        String       @id @default(uuid())
+  listingId String
+  reporterId String
+  reason    ReportReason
+  details   String?
+  status    ReportStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  listing   Listing      @relation(fields: [listingId], references: [id])
+  reporter  User         @relation(fields: [reporterId], references: [id])
+
+  @@map("reports")
+}

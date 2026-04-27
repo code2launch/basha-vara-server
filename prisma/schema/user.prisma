@@ -1,0 +1,28 @@
+enum UserRole {
+  ADMIN
+  OWNER
+  TENANT
+}
+
+model User {
+  id          String   @id @default(uuid())
+  name        String
+  phone       String   @unique
+  email       String?  @unique
+  whatsapp    String?
+  password    String
+  role        UserRole @default(TENANT)
+  avatar      String?
+  isActive    Boolean  @default(true)
+  isDeleted   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  listings       Listing[]
+  savedListings  SavedListing[]
+  sentMessages   Message[]         @relation("SentMessages")
+  conversations  Conversation[]    @relation("ConversationUsers")
+  reports        Report[]
+
+  @@map("users")
+}

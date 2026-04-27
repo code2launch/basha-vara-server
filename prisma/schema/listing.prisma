@@ -1,0 +1,87 @@
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  SUBLET
+  ROOM
+}
+
+enum PropertyFor {
+  FAMILY
+  BACHELOR
+  ANY
+}
+
+enum ListingStatus {
+  AVAILABLE
+  PENDING
+  RENTED
+  EXPIRED
+}
+
+model Listing {
+  id              String        @id @default(uuid())
+  title           String
+  description     String
+  rent            Float
+  propertyType    PropertyType
+  propertyFor     PropertyFor   @default(ANY)
+  bedrooms        Int
+  bathrooms       Int
+  area            Float?        // sqft
+  floor           Int?
+  isFurnished     Boolean       @default(false)
+
+  // Location
+  location        String        // text address, e.g. "Dhanmondi 27, Dhaka"
+  area_name       String        // searchable area name e.g. "Dhanmondi"
+  city            String        @default("Dhaka")
+  latitude        Float?
+  longitude       Float?
+
+  // Amenities
+  hasWifi         Boolean       @default(false)
+  hasGas          Boolean       @default(false)
+  hasLift         Boolean       @default(false)
+  hasParking      Boolean       @default(false)
+  hasGenerator    Boolean       @default(false)
+  has24HWater     Boolean       @default(false)
+  hasSecurity     Boolean       @default(false)
+  hasGym          Boolean       @default(false)
+  hasRooftop      Boolean       @default(false)
+
+  // Media
+  images          String[]      // min 2 images required (validated in app)
+
+  // Status & Admin
+  status          ListingStatus @default(AVAILABLE)
+  isVerified      Boolean       @default(false)
+  isActive        Boolean       @default(true)
+  isDeleted       Boolean       @default(false)
+  isFeatured      Boolean       @default(false)
+
+  // Performance tracking
+  views           Int           @default(0)
+  contactClicks   Int           @default(0)
+  whatsappClicks  Int           @default(0)
+
+  // Lifecycle
+  availableFrom   DateTime?
+  expiresAt       DateTime?     // auto-expire after N days
+  renewedAt       DateTime?
+
+  ownerId         String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  owner           User          @relation(fields: [ownerId], references: [id])
+  savedBy         SavedListing[]
+  conversations   Conversation[]
+  reports         Report[]
+
+  @@index([area_name])
+  @@index([status, isDeleted, isActive])
+  @@index([rent])
+  @@index([propertyType])
+  @@index([ownerId])
+  @@map("listings")
+}
