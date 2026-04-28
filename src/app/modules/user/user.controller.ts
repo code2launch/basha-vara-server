@@ -7,7 +7,11 @@ import pick from "../../shared/pick";
 import { PAGINATION_FIELDS } from "../../constants";
 
 const getAllUsers = catchAsync(async (req: Request, res: Response) => {
-  const filters = pick(req.query, ["search", "role", "isActive"]);
+  const filters = pick(req.query, ["search", "role", "isActive"]) as {
+    search?: string;
+    role?: string;
+    isActive?: string;
+  };
   const options = pick(req.query, PAGINATION_FIELDS);
   const result = await UserService.getAllUsers(filters, options);
   sendResponse(res, {

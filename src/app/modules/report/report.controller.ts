@@ -10,7 +10,7 @@ const createReport = catchAsync(async (req: Request, res: Response) => {
   const result = await ReportService.createReport(
     req.user!.id,
     req.params.listingId,
-    req.body
+    req.body,
   );
   sendResponse(res, {
     statusCode: httpStatus.CREATED,
@@ -21,7 +21,10 @@ const createReport = catchAsync(async (req: Request, res: Response) => {
 });
 
 const getAllReports = catchAsync(async (req: Request, res: Response) => {
-  const filters = pick(req.query, ["status", "reason"]);
+  const filters = pick(req.query, ["status", "reason"]) as {
+    status?: string;
+    reason?: string;
+  };
   const options = pick(req.query, PAGINATION_FIELDS);
   const result = await ReportService.getAllReports(filters, options);
   sendResponse(res, {
@@ -37,7 +40,7 @@ const updateReportStatus = catchAsync(async (req: Request, res: Response) => {
   const result = await ReportService.updateReportStatus(
     req.params.reportId,
     req.body.status,
-    req.body.adminAction
+    req.body.adminAction,
   );
   sendResponse(res, {
     statusCode: httpStatus.OK,
