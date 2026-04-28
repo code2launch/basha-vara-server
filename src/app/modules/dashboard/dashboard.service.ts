@@ -7,6 +7,8 @@ const getAdminStats = async () => {
   const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
 
+  // groupBy has a known TypeScript circular-reference issue inside $transaction —
+  // run counts/findMany in the transaction, groupBy calls separately with Promise.all
   const [
     totalListings,
     activeListings,
@@ -19,18 +21,14 @@ const getAdminStats = async () => {
     totalTenants,
     pendingReports,
     totalConversations,
-    topAreas,
     recentListings,
-    listingsByType,
-    listingsByStatus,
   ] = await prisma.$transaction([
-    // Totals
     prisma.listing.count({ where: { isDeleted: false } }),
-    prisma.listing.count({ where: { isDeleted: false, isActive: true, status: "AVAILABLE" } }),
+    prisma.listing.count({
+      where: { isDeleted: false, isActive: true, status: "AVAILABLE" },
+    }),
     prisma.listing.count({ where: { isDeleted: false, status: "EXPIRED" } }),
     prisma.listing.count({ where: { isDeleted: false, status: "RENTED" } }),
-
-    // Growth
     prisma.listing.count({
       where: { isDeleted: false, createdAt: { gte: startOfMonth } },
     }),
@@ -40,19 +38,32 @@ const getAdminStats = async () => {
         createdAt: { gte: startOfLastMonth, lte: endOfLastMonth },
       },
     }),
-
-    // Users
     prisma.user.count({ where: { isDeleted: false } }),
     prisma.user.count({ where: { isDeleted: false, role: "OWNER" } }),
     prisma.user.count({ where: { isDeleted: false, role: "TENANT" } }),
-
-    // Reports
     prisma.report.count({ where: { status: "PENDING" } }),
-
-    // Messages
     prisma.conversation.count(),
+    prisma.listing.findMany({
+      where: { isDeleted: false },
+      orderBy: { createdAt: "desc" },
+      take: 8,
+      select: {
+        id: true,
+        title: true,
+        rent: true,
+        propertyType: true,
+        status: true,
+        isVerified: true,
+        area_name: true,
+        views: true,
+        createdAt: true,
+        owner: { select: { id: true, name: true, phone: true } },
+      },
+    }),
+  ]);
 
-    // Top areas by listing count
+  // groupBy runs outside $transaction to avoid the TS circular-reference compiler bug
+  const [topAreas, listingsByType, listingsByStatus] = await Promise.all([
     prisma.listing.groupBy({
       by: ["area_name"],
       where: { isDeleted: false, isActive: true },
@@ -60,27 +71,11 @@ const getAdminStats = async () => {
       orderBy: { _count: { area_name: "desc" } },
       take: 8,
     }),
-
-    // Recent listings
-    prisma.listing.findMany({
-      where: { isDeleted: false },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: {
-        id: true, title: true, rent: true, propertyType: true,
-        status: true, isVerified: true, area_name: true, views: true, createdAt: true,
-        owner: { select: { id: true, name: true, phone: true } },
-      },
-    }),
-
-    // By type
     prisma.listing.groupBy({
       by: ["propertyType"],
       where: { isDeleted: false },
       _count: { propertyType: true },
     }),
-
-    // By status
     prisma.listing.groupBy({
       by: ["status"],
       where: { isDeleted: false },
@@ -139,10 +134,18 @@ const getOwnerStats = async (ownerId: string) => {
     unreadMessages,
   ] = await prisma.$transaction([
     prisma.listing.count({ where: { ownerId, isDeleted: false } }),
-    prisma.listing.count({ where: { ownerId, isDeleted: false, status: "AVAILABLE" } }),
-    prisma.listing.count({ where: { ownerId, isDeleted: false, status: "RENTED" } }),
-    prisma.listing.count({ where: { ownerId, isDeleted: false, status: "PENDING" } }),
-    prisma.listing.count({ where: { ownerId, isDeleted: false, status: "EXPIRED" } }),
+    prisma.listing.count({
+      where: { ownerId, isDeleted: false, status: "AVAILABLE" },
+    }),
+    prisma.listing.count({
+      where: { ownerId, isDeleted: false, status: "RENTED" },
+    }),
+    prisma.listing.count({
+      where: { ownerId, isDeleted: false, status: "PENDING" },
+    }),
+    prisma.listing.count({
+      where: { ownerId, isDeleted: false, status: "EXPIRED" },
+    }),
 
     // Aggregate views
     prisma.listing.aggregate({
@@ -164,9 +167,17 @@ const getOwnerStats = async (ownerId: string) => {
       orderBy: { views: "desc" },
       take: 5,
       select: {
-        id: true, title: true, rent: true, status: true,
-        views: true, contactClicks: true, whatsappClicks: true,
-        area_name: true, images: true, createdAt: true, expiresAt: true,
+        id: true,
+        title: true,
+        rent: true,
+        status: true,
+        views: true,
+        contactClicks: true,
+        whatsappClicks: true,
+        area_name: true,
+        images: true,
+        createdAt: true,
+        expiresAt: true,
       },
     }),
 
@@ -213,7 +224,10 @@ const getMonthlyTrend = async () => {
     });
 
     months.push({
-      month: start.toLocaleString("default", { month: "short", year: "2-digit" }),
+      month: start.toLocaleString("default", {
+        month: "short",
+        year: "2-digit",
+      }),
       listings: count,
     });
   }
